@@ -1,14 +1,14 @@
 # Makefile
-all: clean run
+all: clean assemble link run
 
-run: helloworld
+run:
 	./helloworld
 
-helloworld: helloworld.o
-	ld -o $@ $+
+link:
+	ld -o ./helloworld ./helloworld.o
 
-helloworld.o : helloworld.s
-	as -o $@ $<
+assemble:
+	as -o ./helloworld.o helloworld.s
 
 clean:
 	-rm -r ./helloworld
