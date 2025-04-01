@@ -1,14 +1,15 @@
 # Makefile
-all: run
+all: clean run
 
 run: helloworld
 	./helloworld
 
 helloworld: helloworld.o
-	gcc -o $@ $+
+	ld -o $@ $+
 
 helloworld.o : helloworld.s
 	as -o $@ $<
 
 clean:
-	rm -vf helloworld *.o
+	-rm -r ./helloworld
+	-rm -r ./*.o
