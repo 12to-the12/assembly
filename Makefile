@@ -5,8 +5,6 @@ run:
 	./helloworld
 
 link:
-	ld -o ./helloworld ./helloworld.o
-link_small:
 	gcc -o helloworld ./helloworld.o -s -nostdlib -Wall
 	wc -c ./helloworld
 
@@ -16,3 +14,10 @@ assemble:
 clean:
 	-rm -r ./helloworld
 	-rm -r ./*.o
+
+truncate_binary:
+	 cat ./myelf | head -c 250 > tempelf && xxd ./tempelf && ./tempelf
+
+run_script:
+	 rm ./myelf ;  ./src/main.py && xxd ./myelf && chmod +x ./myelf && ./myelf
+
