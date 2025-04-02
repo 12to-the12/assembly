@@ -24,7 +24,7 @@ injection_types = {}
 def make_codepoint(tag):
     global codepoints, elf
     codepoints[tag] = whereami()
-    print(f"{tag}: {hex(codepoints[tag])}")
+    print(f"found codepoint {tag}: {hex(codepoints[tag])}")
 
 # records a place to insert a tag
 # assumes word!
@@ -38,7 +38,7 @@ def inject_codepoint(tag,memory_space=False):
     injection_points[location] = tag
     # pads one word for future injection
     #padding(4)
-    print(f"injecting codepoint at {hex(whereami())}")
+    print(f"injectionpoint for {tag} at {hex(whereami())}, memory addr: {memory_space}")
     #padding = word_to_number(generate_padding(4))
     padding(4)
 
@@ -165,7 +165,9 @@ def elf_header(exec_start_position=0x100b8):
     # e_version
     word(0x1)
     # execution start position
-    word(exec_start_position)
+    inject_codepoint(exec_start_position,memory_space=True)
+    #word(exec_start_position)
+    
     # e_phoff program headers offset
     word(0x34)
     # e_shoff section headers offset
@@ -193,10 +195,15 @@ def program_header(p_type=0x01, location_in_file:hex=None, addr:hex=None, size:h
     # where to read
     inject_codepoint(location_in_file)
     #word(location_in_file)
+
     # virtual address location to load to
-    word(addr)
+    inject_codepoint(location_in_file,memory_space=True)
+    #word(addr)
+
     # physical address location
-    word(addr)
+    inject_codepoint(location_in_file,memory_space=True)
+    #word(addr)
+
     # size on file
     word(size)
     # size in memory
@@ -218,7 +225,7 @@ def machine_code():
     appendbytes("1120a0e3") # mov r2, #0xe
 
     whereami("<ldr> ")
-    appendbytes("2410 9fe5") # ldr r1, [pc, #0x20]
+    appendbytes("2010 9fe5") # ldr r1, [pc, #0x20]
     appendbytes("0470 a0e3") # r7, #4
     appendbytes("0930 a0e3") # r3, #9
     appendbytes("0100 a0e3") # r0, #1
@@ -231,9 +238,9 @@ def machine_code():
     appendbytes("0170 a0e3") # r7, #1
     appendbytes("0000 00ef") # svc #0
 
-    padding(4)
 
-    whereami("<loaded?>")
+
+
     inject_codepoint(".data",memory_space=True)
 
     #word(0x000100a8) # the data location loaded into the program
@@ -250,10 +257,11 @@ def machine_code():
 
 if __name__=="__main__":
     make_codepoint(".start")
-    elf_header(exec_start_position=0x10074)
-    program_header(location_in_file=".start",addr=0x10000)
+    elf_header(exec_start_position=".text")
+    #elf_header(exec_start_position=0x10074)
+    program_header(location_in_file=".start")
     #program_header(location_in_file=0x0,addr=0x10000)
-    program_header(location_in_file=".data",addr=0x100a8)
+    program_header(location_in_file=".data")
     #program_header(location_in_file=0xa8,addr=0x0100a8)
 
     # former program header padding
@@ -263,7 +271,6 @@ if __name__=="__main__":
     substitute_codepoints()
 
 
-    print(elf)
 
     with open("./myelf","wb") as file:
         file.write(elf)
