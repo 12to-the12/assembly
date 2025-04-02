@@ -17,6 +17,9 @@ codepoints = {}
 # tag to read and where to put it's value
 injection_points = {}
 
+# true means memory space, false means program space
+injection_types = {}
+
 # records a location associated with a tag
 def make_codepoint(tag):
     global codepoints, elf
@@ -25,30 +28,37 @@ def make_codepoint(tag):
 
 # records a place to insert a tag
 # assumes word!
-def inject_codepoint(tag):
-    global injection_points
-    injection_points[tag] = whereami()
+def inject_codepoint(tag,memory_space=False):
+    global injection_points, injection_types
+    # has to be keyed with address because otherwise tags aren't unique
+    location = whereami()
+    
+    injection_types[location]=memory_space
+    
+    injection_points[location] = tag
     # pads one word for future injection
     #padding(4)
     print(f"injecting codepoint at {hex(whereami())}")
-    padding = word_to_number(generate_padding(4))
-
-    return padding
+    #padding = word_to_number(generate_padding(4))
+    padding(4)
 
 
 def substitute_codepoints():
     global elf
-    for tag in injection_points:
-        place_to_modify = injection_points[tag]
+    for place_to_modify in injection_points:
+        tag = injection_points[place_to_modify]
         value_to_inject = codepoints[tag]
 
-        # convert from filespace to memoryspace
-        value_to_inject += address_space_offset
+        # convert from filespace to memoryspace if so needed
+        should_address_memory_space = injection_types[place_to_modify]
+        if should_address_memory_space:
+            value_to_inject += address_space_offset
 
-        print(f"value_to_inject: {hex(value_to_inject)}")
+        print(f"injecting word {tag}={hex(value_to_inject)} at {hex(place_to_modify)}")
         value_to_inject = hex_to_little_endian_word(value_to_inject)
+        print(value_to_inject)
         # expects a bytearray
-        #overwrite_bytes(value_to_inject, place_to_modify)
+        overwrite_bytes(value_to_inject, place_to_modify)
 
         
 
@@ -181,8 +191,8 @@ def program_header(p_type=0x01, location_in_file:hex=None, addr:hex=None, size:h
     # p_type
     word(p_type)
     # where to read
-    #word(inject_codepoint(location_in_file))
-    word(location_in_file)
+    inject_codepoint(location_in_file)
+    #word(location_in_file)
     # virtual address location to load to
     word(addr)
     # physical address location
@@ -224,7 +234,9 @@ def machine_code():
     padding(4)
 
     whereami("<loaded?>")
-    word(0x000110a8) # the data location loaded into the program
+    inject_codepoint(".data",memory_space=True)
+
+    #word(0x000100a8) # the data location loaded into the program
 
 
     make_codepoint(".data")
@@ -237,17 +249,18 @@ def machine_code():
 
 
 if __name__=="__main__":
+    make_codepoint(".start")
     elf_header(exec_start_position=0x10074)
-    #program_header(location_in_file=".text",addr=0x10000)
-    program_header(location_in_file=0x0,addr=0x10000)
-    #program_header(location_in_file=".data",addr=0x0110a8)
-    program_header(location_in_file=0xa8,addr=0x0110a8)
+    program_header(location_in_file=".start",addr=0x10000)
+    #program_header(location_in_file=0x0,addr=0x10000)
+    program_header(location_in_file=".data",addr=0x100a8)
+    #program_header(location_in_file=0xa8,addr=0x0100a8)
 
     # former program header padding
     machine_code()
 
 
-    #substitute_codepoints()
+    substitute_codepoints()
 
 
     print(elf)

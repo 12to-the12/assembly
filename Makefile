@@ -20,7 +20,7 @@ truncate_binary:
 	 cat ./myelf | head -c 248 > tempelf && xxd ./tempelf && ./tempelf
 
 run_script:
-	 rm ./myelf
+	 -rm ./myelf
 	 ./src/main.py && xxd ./myelf && chmod +x ./myelf && ./myelf
 	 wc -c ./myelf
 
