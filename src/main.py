@@ -4,9 +4,40 @@ we can do away with section headers entirely for executables
 """
 print("STARTING ELF MAKER")
 elf = b""
+program_pointer = 0
+
+def set_program_pointer(location=None):
+    global program_pointer, elf
+    if not location:
+        location = len(elf)
+    program_pointer = location
+
+def get_program_pointer():
+    return program_pointer
+
+def hex_to_little_endian_word(hex_num):
+    byte_1 = hex_num%(1<<8) # our number modded over 256
+    byte_2 = (hex_num>>8)%(1<<8) # our number modded over space in 2 bytes
+    byte_3 = (hex_num>>16)%(1<<8)
+    byte_4 = (hex_num>>24)%(1<<8)
+    out =  f"{byte_1:02x} {byte_2:02x} {byte_3:02x} {byte_4:02x}"
+    return out
+
+def word(hex_num):
+    appendbytes(hex_to_little_endian_word(hex_num))
+
+def hex_to_little_endian_half_word(hex_num):
+    byte_1 = hex_num%(1<<(8*1))
+    byte_2 = (hex_num>>8)%(1<<(8*2))
+    return f"{byte_1:02x} {byte_2:02x}"
+
+def half_word(hex_num):
+    appendbytes(hex_to_little_endian_half_word(hex_num))
+
 def word_to_number(i):
     global elf
     return (elf[i])+(elf[i+1]<<8)+(elf[i+2]<<16)+(elf[i+3]<<24)
+
 def half_to_number(i):
     global elf
     return (elf[i])+(elf[i+1]<<8)
@@ -14,7 +45,28 @@ def half_to_number(i):
 def appendbytes(hex_string):
     global elf
     elf += bytearray.fromhex(hex_string)
-def make_header():
+
+def padding(byte_count):
+    global elf
+    byte_string = (byte_count//4)*"DEADBEEF"
+    if byte_count%4!=0:
+        byte_string += (byte_count%4)*"DD"
+    elf += bytearray.fromhex(byte_string)
+
+def whereami(tag=""):
+    global elf
+    location = len(elf)
+    if tag:
+        print(f"{tag}:  ",end="") 
+    print(f"{hex(location)}")
+
+
+
+
+
+
+
+def elf_header(exec_start_position=0x100b8):
     print("writing elf header...")
     
     # magic number
@@ -22,101 +74,101 @@ def make_header():
     # 32 bits, little endian
     appendbytes("01 01")
     # version
-    appendbytes("01 00 00 00")
+    word(0x1)
     # padding
-    appendbytes("0000 0000 0000")
-
-
-
+    padding(0x6)
     # this is an executable
-    appendbytes("02 00")
+    half_word(0x2)
     # this is an arm processor
-    appendbytes("28 00")
+    half_word(0x28)
     # e_version
-    appendbytes("01 00 00 00")
+    word(0x1)
     # execution start position
-    appendbytes("b8 00 01 00")
-    #appendbytes("60 00 00 08")
+    word(exec_start_position)
     # e_phoff program headers offset
-    appendbytes("34 00 00 00") # offset 52 bytes
-
-
+    word(0x34)
     # e_shoff section headers offset
-    appendbytes("4401 0000") # offset 324 bytes
-    #appendbytes("0000 0000")
-    # idk
-    appendbytes("00 02")
-    # idk
-    appendbytes("00 05")
+    word(0x0)
+    # e_flags
+    padding(0x4)
     # elf header size
-    appendbytes("34 00") # 0x34 = 52 bytes
+    half_word(0x34)
     # program header size
-    appendbytes("20 00") # 0x20 = 32 bytes
+    half_word(0x20)
     # program header count
-    appendbytes("03 00") # 1 program headers
+    half_word(0x2)
     # section header size
-    appendbytes("28 00") # 40 bytes per section header
-    #appendbytes("00 00") # no section headers
-
-
+    half_word(0x0)
     # section header count
-    appendbytes("06 00") # 6 section headers
+    half_word(0x0)
+    # index of section header for the names section
+    half_word(0x0)
 
 
-    # index of names section
-    appendbytes("05 00")
-    #appendbytes("00 00")
-    # and that's our header!
-
-
-    
-
-def program_header():
+def program_header(p_type=0x01, location_in_file:hex=None, addr:hex=None, size:hex=0x1):
     print("writing program header...")
     # p_type
-    appendbytes("01 00 00 00") # load this segment into memory
+    word(p_type)
     # where to read
-    appendbytes("00 00 00 00")
+    word(location_in_file)
     # virtual address location to load to
-    appendbytes("00 00 01 00") # 0x00010000
+    word(addr)
     # physical address location
-    appendbytes("00 00 01 00") # same
+    word(addr)
     # size on file
-    appendbytes("01 00 00 00") # 232 bytes
-    #appendbytes("90 00 00 00") # 232 bytes
+    word(size)
     # size in memory
-    appendbytes("01 00 00 00") # 232 bytes
-    #appendbytes("90 00 00 00") #
+    word(size)
     # p_flags
-    appendbytes("05 00 00 00") # readable and executable
+    word(0x5) # readable and executable bit flags
 
-def load_instructions():
+    # weird alignment thing
+    word(0x1)
+
+def machine_code():
     global elf
-    print(f"bytes in header and prog header: {len(elf)}")
-    print("writing program...")
-    # I still gotta decode this bit
-    appendbytes("0010 0000 0100 0000 e800 0000 e810 0100")
-    appendbytes("e810 0100 0f00 0000 0f00 0000 0600 0000")
-    appendbytes("0010 0000 0400 0000 9400 0000 9400 0100")
-    appendbytes("9400 0100 2400 0000 2400 0000 0400 0000")
-    appendbytes("0400 0000 0400 0000 1400 0000 0300 0000")
-    appendbytes("474e 5500 df5e df2c aa04 c617 23b7 1c13")
-    appendbytes("6a41 b508 feda 7146 0e20 a0e3 2010 9fe5")
-    appendbytes("0470 a0e3 0930 a0e3 0100 a0e3 0000 00ef")
-    appendbytes("0130 53e2 fbff ffca 0000 a0e3 0170 a0e3")
-    appendbytes("0000 00ef e810 0100 4864 5e6c 6f2c 2077")
-    appendbytes("6f64 6c64 210a 0041 1100 0000 6100 0000")
-if __name__=="__main__":
+    # former program header padding
+    padding(0x24)
 
-    make_header()
-    program_header()
-    load_instructions()
-    print(word_to_number(28))
-    print(word_to_number(32))
-    print(f"program offset: {hex(word_to_number(28))}")
-    print(f"program header sizes: {hex(half_to_number(42))}")
-    size = hex(len(elf))
-    print(f"bytes: {size}")
+    whereami("<program start>  ")
+    set_program_pointer()
+    appendbytes("0e20 a0e3")
+    whereami("<ldr> ")
+    appendbytes("2010 9fe5")
+    appendbytes("0470 a0e3 0930 a0e3 0100 a0e3 0000 00ef")
+    appendbytes("0130 53e2 ")
+    whereami("<jump> ")
+
+    appendbytes("fbff ffca 0000 a0e3")
+    appendbytes("0170 a0e3")
+    appendbytes("0000 00ef")
+    whereami("<end program>  ")
+
+    # a jump?
+    word(0x000110c8)
+
+
+    whereami("<data>  ")
+    # Hello, W
+    appendbytes("4865 6c6c 6f2c 2077")
+    # orld!\n
+    appendbytes("6f72 6c64 210a DEAD")
+
+
+
+
+if __name__=="__main__":
+    elf_header(exec_start_position=0x10098)
+    whereami("<program header 1>  ")
+    program_header(location_in_file=0x0,addr=0x10000)
+    #program_header(location_in_file=0x1,addr=0x10001)
+    # this is the data segment
+    whereami("<program header 2>  ")
+    program_header(location_in_file=0xc8,addr=0x0110c8)
+    #program_header(location_in_file=0xe8,addr=0x0110e8)
+
+    # former program header padding
+    machine_code()
+
     with open("./myelf","wb") as file:
         file.write(elf)
-
