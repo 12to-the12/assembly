@@ -128,24 +128,28 @@ def program_header(p_type=0x01, location_in_file:hex=None, addr:hex=None, size:h
 def machine_code():
     global elf
     # former program header padding
-    padding(0x24)
 
     whereami("<program start>  ")
     set_program_pointer()
-    appendbytes("0e20 a0e3")
+
+
+    appendbytes("0e20 a0e3") # mov r2, #0xe
     whereami("<ldr> ")
-    appendbytes("2010 9fe5")
-    appendbytes("0470 a0e3 0930 a0e3 0100 a0e3 0000 00ef")
-    appendbytes("0130 53e2 ")
+    appendbytes("2010 9fe5") # ldr r1, [pc, #0x20]
+    appendbytes("0470 a0e3") # r7, #4
+    appendbytes("0930 a0e3") # r3, #9
+    appendbytes("0100 a0e3") # r0, #1
+    appendbytes("0000 00ef") # svc #0
+    appendbytes("0130 53e2 ") # subs r3, r3, #1
     whereami("<jump> ")
 
-    appendbytes("fbff ffca 0000 a0e3")
-    appendbytes("0170 a0e3")
-    appendbytes("0000 00ef")
-    whereami("<end program>  ")
+    appendbytes("fbff ffca") # bgt #0x18
+    appendbytes("0000 a0e3") # mov r0, #0
+    appendbytes("0170 a0e3") # r7, #1
+    appendbytes("0000 00ef") # svc #0
 
     # a jump?
-    word(0x000110c8)
+    word(0x000110a4)
 
 
     whereami("<data>  ")
@@ -158,13 +162,11 @@ def machine_code():
 
 
 if __name__=="__main__":
-    elf_header(exec_start_position=0x10098)
-    whereami("<program header 1>  ")
+    elf_header(exec_start_position=0x10074)
     program_header(location_in_file=0x0,addr=0x10000)
     #program_header(location_in_file=0x1,addr=0x10001)
     # this is the data segment
-    whereami("<program header 2>  ")
-    program_header(location_in_file=0xc8,addr=0x0110c8)
+    program_header(location_in_file=0xa4,addr=0x0110a4)
     #program_header(location_in_file=0xe8,addr=0x0110e8)
 
     # former program header padding
