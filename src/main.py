@@ -3,55 +3,125 @@
 we can do away with section headers entirely for executables
 """
 print("STARTING ELF MAKER")
-elf = b""
-program_pointer = 0
 
-def set_program_pointer(location=None):
-    global program_pointer, elf
-    if not location:
-        location = len(elf)
-    program_pointer = location
+# can't just be bytes anymore, needs to be mutable
+elf = bytearray([])
 
-def get_program_pointer():
-    return program_pointer
+# because we can't address the lowest memory, even in virtual memory space
+address_space_offset = 0x10000
+
+
+
+# tag and it's location
+codepoints = {}
+# tag to read and where to put it's value
+injection_points = {}
+
+# records a location associated with a tag
+def make_codepoint(tag):
+    global codepoints, elf
+    codepoints[tag] = whereami()
+    print(f"{tag}: {hex(codepoints[tag])}")
+
+# records a place to insert a tag
+# assumes word!
+def inject_codepoint(tag):
+    global injection_points
+    injection_points[tag] = whereami()
+    # pads one word for future injection
+    #padding(4)
+    print(f"injecting codepoint at {hex(whereami())}")
+    padding = word_to_number(generate_padding(4))
+
+    return padding
+
+
+def substitute_codepoints():
+    global elf
+    for tag in injection_points:
+        place_to_modify = injection_points[tag]
+        value_to_inject = codepoints[tag]
+
+        # convert from filespace to memoryspace
+        value_to_inject += address_space_offset
+
+        print(f"value_to_inject: {hex(value_to_inject)}")
+        value_to_inject = hex_to_little_endian_word(value_to_inject)
+        # expects a bytearray
+        #overwrite_bytes(value_to_inject, place_to_modify)
+
+        
+
+
+
 
 def hex_to_little_endian_word(hex_num):
+    if type(hex_num)==bytearray: hex_num = word_to_number(hex_num)
+    assert type(hex_num) == int, f"hex_num is a {type(hex_num)}"
     byte_1 = hex_num%(1<<8) # our number modded over 256
     byte_2 = (hex_num>>8)%(1<<8) # our number modded over space in 2 bytes
     byte_3 = (hex_num>>16)%(1<<8)
     byte_4 = (hex_num>>24)%(1<<8)
-    out =  f"{byte_1:02x} {byte_2:02x} {byte_3:02x} {byte_4:02x}"
-    return out
+    byte_string =  f"{byte_1:02x} {byte_2:02x} {byte_3:02x} {byte_4:02x}"
+    arr = bytearray.fromhex(byte_string)
+    return arr
 
 def word(hex_num):
-    appendbytes(hex_to_little_endian_word(hex_num))
+    assert type(hex_num) == int, f"hex_num is a {type(hex_num)}"
+    append_bytearray(hex_to_little_endian_word(hex_num))
 
 def hex_to_little_endian_half_word(hex_num):
+    if type(hex_num)==bytearray: hex_num = half_to_number(hex_num)
+    assert type(hex_num) == int, f"hex_num is a {type(hex_num)}"
     byte_1 = hex_num%(1<<(8*1))
     byte_2 = (hex_num>>8)%(1<<(8*2))
-    return f"{byte_1:02x} {byte_2:02x}"
+    byte_string = f"{byte_1:02x} {byte_2:02x}"
+    arr = bytearray.fromhex(byte_string)
+    return arr
 
 def half_word(hex_num):
-    appendbytes(hex_to_little_endian_half_word(hex_num))
+    assert type(hex_num) == int, f"hex_num is a {type(hex_num)}"
+    append_bytearray(hex_to_little_endian_half_word(hex_num))
 
-def word_to_number(i):
+def word_to_number(arr):
     global elf
-    return (elf[i])+(elf[i+1]<<8)+(elf[i+2]<<16)+(elf[i+3]<<24)
+    assert type(arr) == bytearray, f"arr is a {type(arr)}"
+    return (arr[0])+(arr[1]<<8)+(arr[2]<<16)+(arr[3]<<24)
 
-def half_to_number(i):
+def half_to_number(arr):
     global elf
-    return (elf[i])+(elf[i+1]<<8)
+    assert type(arr) == bytearray, f"arr is a {type(arr)}"
+    return (arr[0])+(arr[1]<<8)
 
 def appendbytes(hex_string):
     global elf
-    elf += bytearray.fromhex(hex_string)
+    assert type(hex_string) == str, f"hex_string is a {type(hex_string)}"
+    
+    arr = bytearray.fromhex(hex_string)
+    elf += arr
 
-def padding(byte_count):
+def append_bytearray(arr):
     global elf
+    assert type(arr) == bytearray, f"arr is a {type(arr)}"
+    elf += arr
+
+
+
+def overwrite_bytes(arr, index):
+    global elf
+    assert type(arr) == bytearray, f"arr is a {type(arr)}"
+    byte_count = len(arr)
+    elf[index:index+byte_count] = arr
+
+def generate_padding(byte_count):
     byte_string = (byte_count//4)*"DEADBEEF"
     if byte_count%4!=0:
         byte_string += (byte_count%4)*"DD"
-    elf += bytearray.fromhex(byte_string)
+    return bytearray.fromhex(byte_string)
+
+def padding(byte_count):
+    global elf
+    elf += generate_padding(byte_count)
 
 def whereami(tag=""):
     global elf
@@ -59,6 +129,7 @@ def whereami(tag=""):
     if tag:
         print(f"{tag}:  ",end="") 
     print(f"{hex(location)}")
+    return location
 
 
 
@@ -110,6 +181,7 @@ def program_header(p_type=0x01, location_in_file:hex=None, addr:hex=None, size:h
     # p_type
     word(p_type)
     # where to read
+    #word(inject_codepoint(location_in_file))
     word(location_in_file)
     # virtual address location to load to
     word(addr)
@@ -129,13 +201,14 @@ def machine_code():
     global elf
     # former program header padding
 
-    whereami("<program start>  ")
-    set_program_pointer()
+    make_codepoint(".text")
 
+    # 11 20 a0 e3
+    # 0000 0001 0010 0000 1010 0000 1110 0011
+    appendbytes("1120a0e3") # mov r2, #0xe
 
-    appendbytes("0e20 a0e3") # mov r2, #0xe
     whereami("<ldr> ")
-    appendbytes("2010 9fe5") # ldr r1, [pc, #0x20]
+    appendbytes("2410 9fe5") # ldr r1, [pc, #0x20]
     appendbytes("0470 a0e3") # r7, #4
     appendbytes("0930 a0e3") # r3, #9
     appendbytes("0100 a0e3") # r0, #1
@@ -148,11 +221,13 @@ def machine_code():
     appendbytes("0170 a0e3") # r7, #1
     appendbytes("0000 00ef") # svc #0
 
-    # a jump?
-    word(0x000110a4)
+    padding(4)
+
+    whereami("<loaded?>")
+    word(0x000110a8) # the data location loaded into the program
 
 
-    whereami("<data>  ")
+    make_codepoint(".data")
     # Hello, W
     appendbytes("4865 6c6c 6f2c 2077")
     # orld!\n
@@ -163,14 +238,19 @@ def machine_code():
 
 if __name__=="__main__":
     elf_header(exec_start_position=0x10074)
+    #program_header(location_in_file=".text",addr=0x10000)
     program_header(location_in_file=0x0,addr=0x10000)
-    #program_header(location_in_file=0x1,addr=0x10001)
-    # this is the data segment
-    program_header(location_in_file=0xa4,addr=0x0110a4)
-    #program_header(location_in_file=0xe8,addr=0x0110e8)
+    #program_header(location_in_file=".data",addr=0x0110a8)
+    program_header(location_in_file=0xa8,addr=0x0110a8)
 
     # former program header padding
     machine_code()
+
+
+    #substitute_codepoints()
+
+
+    print(elf)
 
     with open("./myelf","wb") as file:
         file.write(elf)
