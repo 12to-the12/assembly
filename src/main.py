@@ -161,6 +161,7 @@ def elf_header(exec_start_position=0x100b8):
     
     # padding
     padding(0x6)
+    appendbytes("DE AD DE")
     # this is an executable
     half_word(0x2)
 
@@ -269,13 +270,9 @@ def machine_code():
     appendbytes("2010 9fe5") # 0x04 ldr r1, [pc, #0x20]
 
     mov(7,4)
-    #appendbytes("0470 a0e3") # 0x08 mov r7, #4
     mov(3,9)
-    #appendbytes("0930 a0e3") # 0x0c mov r3, #9
-    # loop:
     whereami("<loop> ")
     mov(0, 1)
-    #appendbytes("0100 a0e3") # 0x10 mov r0, #1
     
     svc()
     appendbytes("0130 53e2 ") # 0x18 subs r3, r3, #1
