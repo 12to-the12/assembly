@@ -112,7 +112,7 @@ def appendbytes(hex_string):
 
 def append_bytearray(arr):
     global elf
-    assert type(arr) == bytearray, f"arr is a {type(arr)}"
+    #assert type(arr) == bytearray, f"arr is a {type(arr)}"
     elf += arr
 
 
@@ -152,38 +152,51 @@ def elf_header(exec_start_position=0x100b8):
     
     # magic number
     appendbytes("7F 45 4C 46")
+    
     # 32 bits, little endian
     appendbytes("01 01")
+    
     # version
     word(0x1)
+    
     # padding
     padding(0x6)
     # this is an executable
     half_word(0x2)
+
     # this is an arm processor
     half_word(0x28)
+    
     # e_version
     word(0x1)
+    
     # execution start position
     inject_codepoint(exec_start_position,memory_space=True)
-    #word(exec_start_position)
     
     # e_phoff program headers offset
     word(0x34)
+    
     # e_shoff section headers offset
     word(0x0)
+    
     # e_flags
     padding(0x4)
+    
     # elf header size
     half_word(0x34)
+    
     # program header size
     half_word(0x20)
+    
     # program header count
     half_word(0x2)
+    
     # section header size
     half_word(0x0)
+    
     # section header count
     half_word(0x0)
+    
     # index of section header for the names section
     half_word(0x0)
 
@@ -194,15 +207,12 @@ def program_header(p_type=0x01, location_in_file:hex=None, addr:hex=None, size:h
     word(p_type)
     # where to read
     inject_codepoint(location_in_file)
-    #word(location_in_file)
 
     # virtual address location to load to
     inject_codepoint(location_in_file,memory_space=True)
-    #word(addr)
 
     # physical address location
     inject_codepoint(location_in_file,memory_space=True)
-    #word(addr)
 
     # size on file
     word(size)
@@ -214,36 +224,77 @@ def program_header(p_type=0x01, location_in_file:hex=None, addr:hex=None, size:h
     # weird alignment thing
     word(0x1)
 
+def svc(out=0):
+    out = out.to_bytes(3,byteorder='little')
+    out += bytearray.fromhex("ef")
+    append_bytearray(out)
+
+# takes register number and integer
+def mov(rn, rd):
+    global elf
+    assert type(rd)==int
+    print("mov macro")
+    assert rn<(1<<4)
+    assert rd<(1<<8)
+
+    tmp = b""
+    tmp += (rd).to_bytes(1)
+    tmp += (rn<<4).to_bytes(1)
+    tmp += bytearray.fromhex("a0 e3")
+    print(f"{tmp=}")
+
+    append_bytearray(tmp)
+    
+
+    
+
 def machine_code():
     global elf
     # former program header padding
 
     make_codepoint(".text")
 
+    #appendbytes("4120a0e3") # 0x00 mov r2, #0x11
+    #appendbytes("4220a0e3") # 0x00 mov r2, #0x11
+    #appendbytes("4320a0e3") # 0x00 mov r2, #0x11
+
     # 11 20 a0 e3
     # 0000 0001 0010 0000 1010 0000 1110 0011
-    appendbytes("1120a0e3") # mov r2, #0xe
+    
+    mov(2,0x11)
+    #appendbytes("1120a0e3") # 0x00 mov r2, #0x11
 
     whereami("<ldr> ")
-    appendbytes("2010 9fe5") # ldr r1, [pc, #0x20]
-    appendbytes("0470 a0e3") # r7, #4
-    appendbytes("0930 a0e3") # r3, #9
-    appendbytes("0100 a0e3") # r0, #1
-    appendbytes("0000 00ef") # svc #0
-    appendbytes("0130 53e2 ") # subs r3, r3, #1
+    # loads word at program space 0x20
+    appendbytes("2010 9fe5") # 0x04 ldr r1, [pc, #0x20]
+
+    mov(7,4)
+    #appendbytes("0470 a0e3") # 0x08 mov r7, #4
+    mov(3,9)
+    #appendbytes("0930 a0e3") # 0x0c mov r3, #9
+    # loop:
+    whereami("<loop> ")
+    mov(0, 1)
+    #appendbytes("0100 a0e3") # 0x10 mov r0, #1
+    
+    svc()
+    appendbytes("0130 53e2 ") # 0x18 subs r3, r3, #1
     whereami("<jump> ")
 
-    appendbytes("fbff ffca") # bgt #0x18
-    appendbytes("0000 a0e3") # mov r0, #0
-    appendbytes("0170 a0e3") # r7, #1
-    appendbytes("0000 00ef") # svc #0
+    # jumps to instruction at byte 0x10 in program space
+    appendbytes("fbff ffca") # 0x1c bgt #0x10
+    mov(0,0)
+    #appendbytes("0000 a0e3") # 0x20 mov r0, #0
+    mov(7,1)
+    #appendbytes("0170 a0e3") # 0x24 r7, #1
+    svc()
 
 
 
 
+    # 0x30
     inject_codepoint(".data",memory_space=True)
 
-    #word(0x000100a8) # the data location loaded into the program
 
 
     make_codepoint(".data")
