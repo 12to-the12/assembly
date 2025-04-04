@@ -103,7 +103,7 @@ def half_to_number(arr):
     assert type(arr) == bytearray, f"arr is a {type(arr)}"
     return (arr[0])+(arr[1]<<8)
 
-def appendbytes(hex_string):
+def addbytes(hex_string):
     global elf
     assert type(hex_string) == str, f"hex_string is a {type(hex_string)}"
     
@@ -151,10 +151,10 @@ def elf_header(exec_start_position=0x100b8):
     print("writing elf header...")
     
     # magic number
-    appendbytes("7F 45 4C 46")
+    addbytes("7F 45 4C 46")
     
     # 32 bits, little endian
-    appendbytes("01 01")
+    addbytes("01 01")
     
     # version
     word(0x1)
@@ -163,7 +163,7 @@ def elf_header(exec_start_position=0x100b8):
     #padding(0x6)
 
     make_codepoint(".stenography")
-    appendbytes("41 42 43 44 45 46")
+    addbytes("41 42 43 44 45 46")
     # this is an executable
     half_word(0x2)
 
@@ -248,44 +248,83 @@ def mov(rn, rd):
 
     append_bytearray(tmp)
     
+# assumes a relative offset
+# the pc counter is 2 words ahead of the current instruction at any given time!
+def ldr(rn, words_offset):
+    tmp = b""
+    tmp += ( (words_offset-0x2)*0x4).to_bytes(1)
+    tmp += (rn<<4).to_bytes(1)
+    tmp += bytearray.fromhex("9f e5")
+    print(f"ldr macro: {tmp=}")
 
+    append_bytearray(tmp)
     
+    
+def nop():
+    addbytes("00 f0 20 e3 ")
+
+# destination is words to jump
+def branch(conditionals, destination):
+    # 31 20 29 28 | 27 26 25 24 | 23 22 21 20 19 18 17 16 15 14 13 12 11 10 9 8 7 6 5 4 3 2 1
+    #    cond        1  0  1  0             imm24
+    immediate = (destination-0x2).to_bytes(3,byteorder='little',signed=True)
+
+    branch = 0xa
+    
+    tmp = b""
+    tmp += immediate
+    tmp += ((conditionals<<4) | branch).to_bytes(1)
+    append_bytearray(tmp)
 
 def machine_code():
     global elf
     # former program header padding
 
+    padding(64)
     make_codepoint(".text")
 
+    # for byte: if smaller than 10 print with digit offset, otherwise print with letter offset
+    
+    nop()
+    nop()
+    nop()
+    nop()
+    nop()
     mov(2,0x11)
     whereami("<ldr> ")
-    appendbytes("2410 9fe5") # 0x04 ldr r1, [pc, #0x20] # offset 8 instructions
+    ldr(1,12+16)
     mov(7,4)
     mov(3,9)
-    #whereami("<loop> ")
+
+
+
     mov(0, 1)
+    nop()
+    nop()
     svc()
-    appendbytes("0130 53e2 ") # 0x18 subs r3, r3, #1
-    #whereami("<jump> ")
-    appendbytes("fbff ffca") # 0x1c bgt #0x10
+    addbytes("0130 53e2 ") # subs r3, r3, #1
+    branch(0xc,-0x5)
+    # ca ff ff fb
+    # 0xc: cond 0xa: branch fffffb: immediate for -4
     mov(0,0)
     mov(7,1)
     svc()
-    padding(4)
 
 
 
+    padding(64)
 
     # 0x30
     inject_codepoint(".data",memory_space=True)
+    padding(64)
 
 
 
     make_codepoint(".data")
     # Hello, W
-    appendbytes("4865 6c6c 6f2c 2077")
+    addbytes("4865 6c6c 6f2c 2077")
     # orld!\n
-    appendbytes("6f72 6c64 210a DEAD")
+    addbytes("6f72 6c64 210a DEAD")
 
 
 
