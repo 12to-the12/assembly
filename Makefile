@@ -23,4 +23,5 @@ run_script:
 	 -rm ./myelf
 	 ./src/main.py && xxd ./myelf && chmod +x ./myelf && ./myelf
 	 wc -c ./myelf
+	 gdb ./myelf -x
 

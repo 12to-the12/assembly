@@ -160,8 +160,10 @@ def elf_header(exec_start_position=0x100b8):
     word(0x1)
     
     # padding
-    padding(0x6)
-    appendbytes("DE AD DE")
+    #padding(0x6)
+
+    make_codepoint(".stenography")
+    appendbytes("41 42 43 44 45 46")
     # this is an executable
     half_word(0x2)
 
@@ -255,36 +257,21 @@ def machine_code():
 
     make_codepoint(".text")
 
-    #appendbytes("4120a0e3") # 0x00 mov r2, #0x11
-    #appendbytes("4220a0e3") # 0x00 mov r2, #0x11
-    #appendbytes("4320a0e3") # 0x00 mov r2, #0x11
-
-    # 11 20 a0 e3
-    # 0000 0001 0010 0000 1010 0000 1110 0011
-    
     mov(2,0x11)
-    #appendbytes("1120a0e3") # 0x00 mov r2, #0x11
-
     whereami("<ldr> ")
-    # loads word at program space 0x20
-    appendbytes("2010 9fe5") # 0x04 ldr r1, [pc, #0x20]
-
+    appendbytes("2410 9fe5") # 0x04 ldr r1, [pc, #0x20] # offset 8 instructions
     mov(7,4)
     mov(3,9)
-    whereami("<loop> ")
+    #whereami("<loop> ")
     mov(0, 1)
-    
     svc()
     appendbytes("0130 53e2 ") # 0x18 subs r3, r3, #1
-    whereami("<jump> ")
-
-    # jumps to instruction at byte 0x10 in program space
+    #whereami("<jump> ")
     appendbytes("fbff ffca") # 0x1c bgt #0x10
     mov(0,0)
-    #appendbytes("0000 a0e3") # 0x20 mov r0, #0
     mov(7,1)
-    #appendbytes("0170 a0e3") # 0x24 r7, #1
     svc()
+    padding(4)
 
 
 
