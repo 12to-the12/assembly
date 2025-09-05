@@ -1,25 +1,23 @@
-.text
 .global _start
-.set length, 0xe
+.align 2
 _start:
-stdout:
+    mov x0, #1 ; stdout
+    adr X1, msg_addr ; message adr
+    mov x2, #0xe ; message length
+    mov x16, #4 ; write param
 
-    mov r2, #length @ length of string
-    ldr r1, =msg_addr
-    mov r7, #4 @ write
-    mov r3, #9 @ loop counter
+    mov x3, #9 ; loop counter
+
 loop:
-
-    mov r0, #1 @ 1 is fd for stdout
-    svc 0
-    sub r3, #1
-    cmp r3, #1
+    mov x0, #1 ; stdout
+    adr X1, msg_addr ; message adr
+    svc #1
+    sub x3, x3, #1
+    cmp x3, #1
     bgt loop
 
 exit:
-    mov r0, #0 @ status 0
-    mov r7, #1 @ exit is syscall 1
-    swi 0
-    mov r1, r2
-.data
+    mov x0, #0 ; exit syscall
+    mov x16, #1 ; all is well
+    svc #1
 msg_addr: .asciz "Hello, world!\n"

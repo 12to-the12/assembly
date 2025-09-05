@@ -1,4 +1,4 @@
-#!/usr/bin/python
+#!/usr/bin/python3
 """
 we can do away with section headers entirely for executables
 """
@@ -241,8 +241,8 @@ def mov(rn, rd):
     assert rd<(1<<8)
 
     tmp = b""
-    tmp += (rd).to_bytes(1)
-    tmp += (rn<<4).to_bytes(1)
+    tmp += (rd).to_bytes(1,byteorder='big')
+    tmp += (rn<<4).to_bytes(1,byteorder='big')
     tmp += bytearray.fromhex("a0 e3")
     print(f"{tmp=}")
 
@@ -252,8 +252,8 @@ def mov(rn, rd):
 # the pc counter is 2 words ahead of the current instruction at any given time!
 def ldr(rn, words_offset):
     tmp = b""
-    tmp += ( (words_offset-0x2)*0x4).to_bytes(1)
-    tmp += (rn<<4).to_bytes(1)
+    tmp += ( (words_offset-0x2)*0x4).to_bytes(1,byteorder='big')
+    tmp += (rn<<4).to_bytes(1,byteorder='big')
     tmp += bytearray.fromhex("9f e5")
     print(f"ldr macro: {tmp=}")
 
@@ -267,13 +267,13 @@ def nop():
 def branch(conditionals, destination):
     # 31 20 29 28 | 27 26 25 24 | 23 22 21 20 19 18 17 16 15 14 13 12 11 10 9 8 7 6 5 4 3 2 1
     #    cond        1  0  1  0             imm24
-    immediate = (destination-0x2).to_bytes(3,byteorder='little',signed=True)
+    immediate = (destination-0x2).to_bytes(3,byteorder='big',signed=True)
 
     branch = 0xa
     
     tmp = b""
     tmp += immediate
-    tmp += ((conditionals<<4) | branch).to_bytes(1)
+    tmp += ((conditionals<<4) | branch).to_bytes(1,byteorder='big')
     append_bytearray(tmp)
 
 def machine_code():
